@@ -25,6 +25,7 @@ class ChatterinoPlusRepository(baseClient: Lazy<OkHttpClient>, private val media
     private val roster = MutableStateFlow(Roster.EMPTY)
     val cosmetics = roster.asStateFlow()
     private var nextRefresh = 0L
+    private var retryAfter = 0L
     private var etag: String? = null
     private var previousProxy: OkHttpClient? = null
 
@@ -33,7 +34,7 @@ class ChatterinoPlusRepository(baseClient: Lazy<OkHttpClient>, private val media
             try {
                 val proxy = mediaNetwork.proxyClient()
                 if (proxy !== previousProxy) nextRefresh = 0L
-                if (SystemClock.elapsedRealtime() < nextRefresh) return@withLock
+                if (SystemClock.elapsedRealtime() < maxOf(nextRefresh, retryAfter)) return@withLock
                 previousProxy = proxy
                 nextRefresh = SystemClock.elapsedRealtime() + 60_000L
                 val client = proxy?.newBuilder()?.followRedirects(false)?.build() ?: httpClient
@@ -43,8 +44,15 @@ class ChatterinoPlusRepository(baseClient: Lazy<OkHttpClient>, private val media
                 client.newCall(request).executeAsync().use { response ->
                     when {
                         response.code == 304 -> Unit
+                        response.code == 429 -> {
+                            val seconds = response.header("Retry-After")?.toLongOrNull()?.coerceIn(60, 86_400) ?: 60L
+                            retryAfter = SystemClock.elapsedRealtime() + seconds * 1_000L
+                            return@withLock
+                        }
                         response.isSuccessful -> {
-                            roster.value = parseRoster(JSONObject(response.body.string()))
+                            val source = response.body.source()
+                            if (source.request(4_194_305)) return@withLock
+                            roster.value = parseRoster(JSONObject(source.readUtf8()))
                             etag = response.header("ETag")
                         }
                         else -> return@withLock
@@ -183,7 +191,7 @@ class ChatterinoPlusRepository(baseClient: Lazy<OkHttpClient>, private val media
                 .takeIf { urls -> urls.one != null || urls.two != null || urls.four != null }
         }
 
-        internal fun imageUrl(value: String): String? = value.toHttpUrlOrNull()
+        private fun imageUrl(value: String): String? = value.toHttpUrlOrNull()
             ?.takeIf { it.isHttps && it.host in mediaHosts && it.port == 443 && it.username.isEmpty() && it.password.isEmpty() }
             ?.takeIf { it.encodedPath.startsWith("/chatterino/media/") || it.encodedPath.startsWith("/chat/static/") }
             ?.toString()

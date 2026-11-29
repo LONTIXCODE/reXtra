@@ -88,7 +88,6 @@ import kotlin.math.roundToInt
 
 class ChatFragment : BaseNetworkFragment(), MessageClickedDialog.OnButtonClickListener, ReplyClickedDialog.OnButtonClickListener {
 
-    internal val chatChannelLogin: String? get() = arguments?.getString(KEY_CHANNEL_LOGIN)
     internal val chatChannelId: String? get() = arguments?.getString(KEY_CHANNEL_ID)
 
     private var _binding: FragmentChatBinding? = null

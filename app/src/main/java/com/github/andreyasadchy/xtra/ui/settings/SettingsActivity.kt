@@ -938,15 +938,6 @@ class SettingsActivity : AppCompatActivity() {
     class ChatterinoPlusSettingsFragment : MaterialPreferenceFragment() {
         override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
             setPreferencesFromResource(R.xml.chatterino_plus_preferences, rootKey)
-            val profiles = (requireContext().applicationContext as XtraApp).xtraModule.chatterinoPlusProfiles
-            findPreference<Preference>("chat_plus_sign_out")?.apply {
-                isVisible = profiles.signedIn()
-                setOnPreferenceClickListener {
-                    profiles.disconnect()
-                    isVisible = false
-                    true
-                }
-            }
         }
     }
 

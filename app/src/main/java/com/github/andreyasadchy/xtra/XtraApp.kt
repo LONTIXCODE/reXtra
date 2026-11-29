@@ -19,6 +19,8 @@ import com.github.andreyasadchy.xtra.util.C
 import com.github.andreyasadchy.xtra.util.NetworkUtils
 import com.github.andreyasadchy.xtra.util.coil.CacheControlCacheStrategy
 import com.github.andreyasadchy.xtra.util.prefs
+import com.github.andreyasadchy.xtra.util.tokenPrefs
+import androidx.core.content.edit
 import kotlinx.coroutines.suspendCancellableCoroutine
 import okio.Buffer
 import okio.buffer
@@ -37,6 +39,10 @@ class XtraApp : Application(), SingletonImageLoader.Factory {
 
     override fun onCreate() {
         super.onCreate()
+        // Discard credentials from the retired Chatterino+ integration.
+        val tokens = tokenPrefs()
+        val legacyChatterinoSession = "chatterino_plus_shared_bans_session"
+        if (tokens.contains(legacyChatterinoSession)) tokens.edit { remove(legacyChatterinoSession) }
         INSTANCE = this
         xtraModule = XtraModule(this)
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
