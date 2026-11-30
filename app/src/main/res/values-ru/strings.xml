@@ -696,4 +696,5 @@
     <string name="chat_user_search">Найти сообщения пользователя</string>
     <string name="player_live_catchup">Догонять прямой эфир</string>
     <string name="player_live_catchup_summary">Плеер ускоряет эфир до 1,1× при отставании. Ручные настройки скорости имеют приоритет. Работает в ExoPlayer.</string>
+    <string name="use_gql_recent_messages">Загружать недавние сообщения из Twitch после входа</string>
 </resources>

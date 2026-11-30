@@ -47,6 +47,7 @@ import com.github.andreyasadchy.xtra.graphql.UserFollowedUsersQuery
 import com.github.andreyasadchy.xtra.graphql.UserFollowedVideosQuery
 import com.github.andreyasadchy.xtra.graphql.UserMessageClickedQuery
 import com.github.andreyasadchy.xtra.graphql.UserQuery
+import com.github.andreyasadchy.xtra.graphql.UserRecentMessagesQuery
 import com.github.andreyasadchy.xtra.graphql.UserResultIDQuery
 import com.github.andreyasadchy.xtra.graphql.UserResultLoginQuery
 import com.github.andreyasadchy.xtra.graphql.UserVideosQuery
@@ -136,7 +137,7 @@ class GraphQLRepository(
     private val json: Json,
 ) {
 
-    private suspend fun <T: Query.Data> sendQuery(networkLibrary: String?, headers: Map<String, String>, query: Query<T>): ApolloResponse<T> = withContext(Dispatchers.IO) {
+    private suspend fun <T: Query.Data> sendQuery(networkLibrary: String?, headers: Map<String, String>, query: Query<T>, requestClient: OkHttpClient? = null): ApolloResponse<T> = withContext(Dispatchers.IO) {
         val url = "https://gql.twitch.tv/gql"
         val body = buildJsonString {
             query.apply {
@@ -151,7 +152,7 @@ class GraphQLRepository(
             }
         }
         when {
-            networkLibrary == C.HTTP_ENGINE && httpEngine.value != null -> @SuppressLint("NewApi") {
+            requestClient == null && networkLibrary == C.HTTP_ENGINE && httpEngine.value != null -> @SuppressLint("NewApi") {
                 val response = suspendCancellableCoroutine { continuation ->
                     val timeout = NetworkUtils.HttpEngineTimeout()
                     val request = httpEngine.value!!.newUrlRequestBuilder(
@@ -174,7 +175,7 @@ class GraphQLRepository(
                     query.parseResponse(it)
                 }
             }
-            networkLibrary == C.CRONET && cronetEngine.value != null -> {
+            requestClient == null && networkLibrary == C.CRONET && cronetEngine.value != null -> {
                 val response = suspendCancellableCoroutine { continuation ->
                     val timeout = NetworkUtils.CronetTimeout()
                     val request = cronetEngine.value!!.newUrlRequestBuilder(
@@ -198,7 +199,7 @@ class GraphQLRepository(
                 }
             }
             else -> {
-                okHttpClient.value.newCall(Request.Builder().apply {
+                (requestClient ?: okHttpClient.value).newCall(Request.Builder().apply {
                     url(url)
                     headers(headers.toHeaders())
                     header("Content-Type", "application/json")
@@ -579,6 +580,14 @@ class GraphQLRepository(
             targetId = Optional.Present(targetId),
         )
         sendQuery(networkLibrary, headers, query)
+    }
+
+    suspend fun loadQueryUserRecentMessages(networkLibrary: String?, headers: Map<String, String>, id: String? = null, login: String? = null, requestClient: OkHttpClient? = null): ApolloResponse<UserRecentMessagesQuery.Data> = withContext(Dispatchers.IO) {
+        val query = UserRecentMessagesQuery(
+            id = if (!id.isNullOrBlank()) Optional.Present(id) else Optional.Absent,
+            login = if (!login.isNullOrBlank()) Optional.Present(login) else Optional.Absent,
+        )
+        sendQuery(networkLibrary, headers, query, requestClient)
     }
 
     suspend fun loadQueryUserResultID(networkLibrary: String?, headers: Map<String, String>, id: String): ApolloResponse<UserResultIDQuery.Data> = withContext(Dispatchers.IO) {
